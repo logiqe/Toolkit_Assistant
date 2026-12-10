@@ -1,0 +1,18 @@
+# Direct dependencies of the app. Edit this file, not requirements.txt.
+#
+# requirements.txt is the pinned lock file (exact versions + hashes) generated
+# from this file. To update all packages to their newest versions, run:
+#
+#   docker run --rm -v "$PWD":/src -w /src python:3.11-slim sh -c \
+#     "pip install -q pip-tools && pip-compile --upgrade --generate-hashes --strip-extras -o requirements.txt requirements.in"
+#
+# then rebuild the image and rescan it (see README "Security updates").
+
+fastapi
+uvicorn[standard]
+openai
+anthropic
+httpx          # imported directly by server.py (the AI SDKs no longer pull it in)
+python-dotenv
+paho-mqtt
+python-multipart

@@ -407,6 +407,12 @@ async def startup():
     main_loop = asyncio.get_event_loop()
 
 
+@app.get("/healthz", include_in_schema=False)
+async def healthz():
+    """Liveness probe for the Docker HEALTHCHECK. No auth, no external calls."""
+    return {"status": "ok"}
+
+
 @app.get("/")
 async def index(request: Request, board_id: str = Query(default=None), user_token: str = Cookie(default=None)):
     if not is_user(user_token):

@@ -89,6 +89,35 @@ The server starts at `http://localhost:8000`.
 | `http://localhost:8000/admin` | Admin dashboard |
 | `ws://localhost:8000/ws/{board_id}` | WebSocket endpoint for real-time hardware data |
 
+## Security updates (Docker)
+
+The Docker setup is built to be easy to keep patched:
+
+- `requirements.txt` is a **pinned lock file with hashes**, generated from `requirements.in` (the list of direct dependencies). Edit `requirements.in`, never `requirements.txt`.
+- The image installs Debian security updates at build time, removes `pip`/`setuptools`/`wheel` after installing packages, and runs the app as the unprivileged user `app` (uid 10001).
+- The `volume-init` service fixes ownership of the data volumes on every `docker compose up` (needed for volumes created by older versions that ran as root), then exits.
+- nginx is pinned to the stable branch (`nginx:1.30-alpine`).
+- The app exposes `GET /healthz` for the Docker `HEALTHCHECK`; nginx waits until the app is healthy.
+
+**Monthly (or after an NCSC/CISA advisory):**
+
+```bash
+# 1. Update Python packages to their newest versions (rewrites requirements.txt)
+docker run --rm -v "$PWD":/src -w /src python:3.11-slim sh -c \
+  "pip install -q pip-tools && pip-compile --upgrade --generate-hashes --strip-extras -o requirements.txt requirements.in"
+
+# 2. Rebuild on the newest base image, refresh nginx, restart
+docker compose build --pull
+docker compose pull
+docker compose up -d
+
+# 3. Scan for remaining vulnerabilities
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --ignore-unfixed toolkit_assistant-app
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --ignore-unfixed nginx:1.30-alpine
+```
+
+Skip step 1 if you only want OS-level fixes without changing Python package versions.
+
 ## CLI Assistant (optional)
 
 A standalone command-line assistant with voice input support can be run independently:
@@ -116,7 +145,8 @@ Toolkit_Assistant/
 ├── login_user.html                  # Email login page
 ├── admin.html                       # Admin dashboard
 ├── style.css                        # Global stylesheet
-├── requirements.txt                 # Python dependencies
+├── requirements.in                  # Direct Python dependencies (edit this)
+├── requirements.txt                 # Pinned lock file with hashes (generated)
 └── .env.example                     # Environment variable template
 ```
 
