@@ -96,8 +96,8 @@ The Docker setup is built to be easy to keep patched:
 - `requirements.txt` is a **pinned lock file with hashes**, generated from `requirements.in` (the list of direct dependencies). Edit `requirements.in`, never `requirements.txt`.
 - The image installs Debian security updates at build time, removes `pip`/`setuptools`/`wheel` after installing packages, and runs the app as the unprivileged user `app` (uid 10001).
 - The `volume-init` service fixes ownership of the data volumes on every `docker compose up` (needed for volumes created by older versions that ran as root), then exits.
-- nginx is pinned to the stable branch (`nginx:1.30-alpine`).
-- The app exposes `GET /healthz` for the Docker `HEALTHCHECK`; nginx waits until the app is healthy.
+- The app exposes `GET /healthz` for the Docker `HEALTHCHECK` (status shows in `docker ps`).
+- The app is published on `127.0.0.1:8077` only. The host's nginx terminates TLS and proxies `/toolkit-assistant/` to it; see `nginx-host.conf.example` for the location blocks. Keep the host's nginx patched with `apt` (it is not part of the Docker setup).
 
 **Monthly (or after an NCSC/CISA advisory):**
 
@@ -106,14 +106,12 @@ The Docker setup is built to be easy to keep patched:
 docker run --rm -v "$PWD":/src -w /src python:3.11-slim sh -c \
   "pip install -q pip-tools && pip-compile --upgrade --generate-hashes --strip-extras -o requirements.txt requirements.in"
 
-# 2. Rebuild on the newest base image, refresh nginx, restart
+# 2. Rebuild on the newest base image and restart
 docker compose build --pull
-docker compose pull
 docker compose up -d
 
 # 3. Scan for remaining vulnerabilities
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --ignore-unfixed toolkit_assistant-app
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --ignore-unfixed nginx:1.30-alpine
 ```
 
 Skip step 1 if you only want OS-level fixes without changing Python package versions.
